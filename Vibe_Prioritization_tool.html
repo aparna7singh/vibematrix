@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priority & Vibe Matrix</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap');
+
+        :root {
+            --bg: #f4f7f6;
+            --card-bg: #ffffff;
+            --text: #333;
+            --primary: #4a90e2;
+            --border: #ddd;
+            --q1: #ff6b6b22; --q2: #51cf6622; --q3: #fcc41922; --q4: #adb5bd22;
+            --done: #a78bfa22;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container { width: 100%; max-width: 1000px; }
+
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; width: 100%; }
+        input[type="text"] {
+            flex-grow: 1;
+            padding: 15px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { border-color: var(--primary); }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .controls-left { display: flex; gap: 10px; align-items: center; }
+        .mode-toggle { background: #eee; padding: 5px; border-radius: 20px; display: flex; }
+        .mode-toggle button { border: none; padding: 8px 16px; border-radius: 15px; cursor: pointer; background: transparent; transition: 0.3s; font-family: inherit; font-size: 0.85rem; }
+        .mode-toggle button.active { background: var(--primary); color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        .history-btn {
+            border: 1.5px solid #c4b5fd;
+            background: white;
+            color: #7c3aed;
+            padding: 8px 16px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .history-btn:hover { background: #f5f3ff; }
+
+        .matrix { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 15px; height: 65vh; width: 100%; }
+        .quadrant {
+            background: var(--card-bg);
+            border: 2px dashed #ccc;
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            overflow-y: auto;
+            transition: background 0.3s;
+        }
+        .quadrant.drag-over { background: #e9ecef; border-color: var(--primary); }
+        .quadrant-label {
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #777;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #q1 { background-color: var(--q1); }
+        #q2 { background-color: var(--q2); }
+        #q3 { background-color: var(--q3); }
+        #q4 { background-color: var(--q4); }
+
+        .done-section { width: 100%; margin-top: 15px; }
+        .done-quadrant {
+            background: #f5f3ff;
+            border: 2px dashed #c4b5fd;
+            border-radius: 16px;
+            padding: 15px;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: background 0.3s;
+        }
+        .done-quadrant.drag-over { background: #ede9fe; border-color: #7c3aed; }
+        .done-quadrant .quadrant-label { color: #7c3aed; }
+
+        .task {
+            background: white;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #eee;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            cursor: grab;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.2s ease-out;
+            font-size: 0.9rem;
+        }
+        .task:active { cursor: grabbing; opacity: 0.5; }
+        .task.done-task { background: #faf5ff; border-color: #e9d5ff; color: #6b21a8; text-decoration: line-through; opacity: 0.8; }
+        .task .delete-btn { color: #ccc; cursor: pointer; border: none; background: none; font-size: 1.1rem; line-height: 1; flex-shrink: 0; }
+        .task .delete-btn:hover { color: #ff6b6b; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .vibe-label { display: none; }
+        body.vibe-mode .eff-label { display: none; }
+        body.vibe-mode .vibe-label { display: inline; }
+
+        /* History Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: white;
+            border-radius: 20px;
+            padding: 28px;
+            width: 90%;
+            max-width: 520px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+        .modal h2 { margin: 0 0 6px; font-size: 1.2rem; color: #7c3aed; }
+        .modal .subtitle { font-size: 0.85rem; color: #888; margin-bottom: 20px; }
+        .modal-close { float: right; border: none; background: none; font-size: 1.4rem; cursor: pointer; color: #aaa; margin-top: -4px; }
+        .modal-close:hover { color: #333; }
+
+        .history-empty { text-align: center; color: #aaa; padding: 30px 0; font-size: 0.9rem; }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #faf5ff;
+            border: 1px solid #e9d5ff;
+            margin-bottom: 8px;
+            font-size: 0.88rem;
+        }
+        .history-item .hi-text { color: #4c1d95; font-weight: 500; }
+        .history-item .hi-meta { color: #a78bfa; font-size: 0.78rem; margin-top: 2px; }
+        .history-item .hi-delete { border: none; background: none; color: #c4b5fd; cursor: pointer; font-size: 1rem; }
+        .history-item .hi-delete:hover { color: #ff6b6b; }
+
+        .clear-history-btn {
+            width: 100%;
+            margin-top: 12px;
+            padding: 10px;
+            border: 1.5px solid #fecdd3;
+            border-radius: 10px;
+            background: white;
+            color: #e11d48;
+            font-family: inherit;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .clear-history-btn:hover { background: #fff1f2; }
+
+        /* Confetti canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="container">
+    <div class="input-group">
+        <input type="text" id="taskInput" placeholder="Add a new task and press Enter..." autofocus>
+    </div>
+
+    <div class="controls">
+        <div class="controls-left">
+            <div class="mode-toggle">
+                <button id="btnEff" class="active" onclick="setMode('efficiency')">Efficiency</button>
+                <button id="btnVibe" onclick="setMode('vibe')">Vibe Check</button>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button class="history-btn" onclick="openHistory()">✦ Done history</button>
+            <div style="font-size: 0.78rem; color: #888;">Drag to move · Autosaves</div>
+        </div>
+    </div>
+
+    <div class="matrix">
+        <div id="q1" class="quadrant" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="quadrant-label">
+                <span class="eff-label">Urgent & Important</span>
+                <span class="vibe-label">High Energy / Fun</span>
+                <span>🔥</span>
+            </div>
+        </div>
+        <div id="q2" class="quadrant" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="quadrant-label">
+                <span class="eff-label">Not Urgent but Important</span>
+                <span class="vibe-label">High Energy / Boring</span>
+                <span>📈</span>
+            </div>
+        </div>
+        <div id="q3" class="quadrant" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="quadrant-label">
+                <span class="eff-label">Urgent but Not Important</span>
+                <span class="vibe-label">Low Energy / Fun</span>
+                <span>☕</span>
+            </div>
+        </div>
+        <div id="q4" class="quadrant" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="quadrant-label">
+                <span class="eff-label">Neither</span>
+                <span class="vibe-label">Low Energy / Boring</span>
+                <span>☁️</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="done-section">
+        <div id="done" class="done-quadrant" ondrop="dropDone(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="quadrant-label">
+                <span>Done ✦ drag completed tasks here</span>
+                <span>✓</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- History Modal -->
+<div class="modal-overlay" id="historyModal" onclick="closeHistoryOutside(event)">
+    <div class="modal">
+        <button class="modal-close" onclick="closeHistory()">×</button>
+        <h2>Completed tasks</h2>
+        <div class="subtitle" id="historySubtitle">Your done list</div>
+        <div id="historyList"></div>
+        <button class="clear-history-btn" onclick="clearHistory()">Clear all history</button>
+    </div>
+</div>
+
+<script>
+    const taskInput = document.getElementById('taskInput');
+    const quadrants = document.querySelectorAll('.quadrant');
+    let tasks = JSON.parse(localStorage.getItem('matrixTasks')) || [];
+    let history = JSON.parse(localStorage.getItem('matrixHistory')) || [];
+
+    function init() {
+        renderTasks();
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && taskInput.value.trim()) {
+                addTask(taskInput.value.trim());
+                taskInput.value = '';
+            }
+        });
+    }
+
+    function addTask(text) {
+        tasks.push({ id: Date.now(), text, quad: 'q1' });
+        saveAndRender();
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveAndRender();
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('matrixTasks', JSON.stringify(tasks));
+        localStorage.setItem('matrixHistory', JSON.stringify(history));
+        renderTasks();
+    }
+
+    function renderTasks() {
+        quadrants.forEach(q => {
+            const label = q.querySelector('.quadrant-label');
+            q.innerHTML = '';
+            q.appendChild(label);
+        });
+
+        const doneEl = document.getElementById('done');
+        const doneLabel = doneEl.querySelector('.quadrant-label');
+        doneEl.innerHTML = '';
+        doneEl.appendChild(doneLabel);
+
+        tasks.forEach(task => {
+            const el = createTaskEl(task);
+            const container = document.getElementById(task.quad);
+            if (container) container.appendChild(el);
+        });
+    }
+
+    function createTaskEl(task) {
+        const el = document.createElement('div');
+        el.className = 'task' + (task.quad === 'done' ? ' done-task' : '');
+        el.draggable = true;
+        el.id = `task-${task.id}`;
+        el.innerHTML = `<span>${task.text}</span><button class="delete-btn" onclick="deleteTask(${task.id})">&times;</button>`;
+        el.addEventListener('dragstart', (e) => e.dataTransfer.setData('text', task.id));
+        return el;
+    }
+
+    function allowDrop(e) {
+        e.preventDefault();
+        e.currentTarget.classList.add('drag-over');
+    }
+
+    function dragLeave(e) {
+        e.currentTarget.classList.remove('drag-over');
+    }
+
+    function drop(e) {
+        e.preventDefault();
+        const quadId = e.currentTarget.id;
+        const taskId = parseInt(e.dataTransfer.getData('text'));
+        e.currentTarget.classList.remove('drag-over');
+        const task = tasks.find(t => t.id === taskId);
+        if (task) {
+            task.quad = quadId;
+            saveAndRender();
+        }
+    }
+
+    function dropDone(e) {
+        e.preventDefault();
+        const taskId = parseInt(e.dataTransfer.getData('text'));
+        e.currentTarget.classList.remove('drag-over');
+        const task = tasks.find(t => t.id === taskId);
+        if (task) {
+            history.unshift({
+                id: task.id,
+                text: task.text,
+                completedAt: new Date().toISOString(),
+                fromQuad: task.quad
+            });
+            tasks = tasks.filter(t => t.id !== taskId);
+            saveAndRender();
+            launchConfetti();
+        }
+    }
+
+    function setMode(mode) {
+        if (mode === 'vibe') {
+            document.body.classList.add('vibe-mode');
+            document.getElementById('btnVibe').classList.add('active');
+            document.getElementById('btnEff').classList.remove('active');
+        } else {
+            document.body.classList.remove('vibe-mode');
+            document.getElementById('btnEff').classList.add('active');
+            document.getElementById('btnVibe').classList.remove('active');
+        }
+    }
+
+    // History modal
+    function openHistory() {
+        const list = document.getElementById('historyList');
+        const subtitle = document.getElementById('historySubtitle');
+        subtitle.textContent = history.length === 0 ? '' : `${history.length} task${history.length !== 1 ? 's' : ''} completed`;
+        if (history.length === 0) {
+            list.innerHTML = '<div class="history-empty">No completed tasks yet.<br>Drag a task to the Done bucket to see it here.</div>';
+        } else {
+            list.innerHTML = history.map(h => {
+                const d = new Date(h.completedAt);
+                const dateStr = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+                const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+                return `<div class="history-item">
+                    <div>
+                        <div class="hi-text">${h.text}</div>
+                        <div class="hi-meta">Completed ${dateStr} at ${timeStr}</div>
+                    </div>
+                    <button class="hi-delete" onclick="deleteHistoryItem(${h.id})">×</button>
+                </div>`;
+            }).join('');
+        }
+        document.getElementById('historyModal').classList.add('open');
+    }
+
+    function closeHistory() {
+        document.getElementById('historyModal').classList.remove('open');
+    }
+
+    function closeHistoryOutside(e) {
+        if (e.target === document.getElementById('historyModal')) closeHistory();
+    }
+
+    function deleteHistoryItem(id) {
+        history = history.filter(h => h.id !== id);
+        localStorage.setItem('matrixHistory', JSON.stringify(history));
+        openHistory();
+    }
+
+    function clearHistory() {
+        if (confirm('Clear all completed task history?')) {
+            history = [];
+            localStorage.setItem('matrixHistory', JSON.stringify(history));
+            openHistory();
+        }
+    }
+
+    // Confetti
+    function launchConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const colors = ['#a78bfa','#34d399','#fbbf24','#f87171','#60a5fa','#f472b6'];
+        const pieces = Array.from({length: 80}, () => ({
+            x: Math.random() * canvas.width,
+            y: -10,
+            r: Math.random() * 6 + 3,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            speed: Math.random() * 3 + 2,
+            drift: Math.random() * 2 - 1,
+            spin: Math.random() * 0.2 - 0.1,
+            angle: Math.random() * Math.PI * 2,
+            shape: Math.random() > 0.5 ? 'circle' : 'rect'
+        }));
+
+        let frame = 0;
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+                p.y += p.speed;
+                p.x += p.drift;
+                p.angle += p.spin;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, 1 - frame / 90);
+                if (p.shape === 'circle') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+                }
+                ctx.restore();
+            });
+            frame++;
+            if (frame < 100) requestAnimationFrame(animate);
+            else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        animate();
+    }
+
+    init();
+</script>
+</body>
+</html>
